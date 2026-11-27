@@ -6,14 +6,14 @@
  * 免租天数、备注。
  *
  * 右侧结果区：输入变化 400ms 防抖后调用 POST /api/sales/quotes/preview，
- * 展示后端返回的每行标准月租 / 规则折扣 / 最终月租 / 免租天数 / 合同总额 / 首年金额 /
+ * 展示后端返回的每行标准月租 / 规则折扣 / 成交月租 / 免租天数 / 合同总额 / 首年金额 /
  * 押金 / 让利率 / 规则版本号。前端不做任何金额计算——只把分值格式化为千位分隔货币字符串。
  *
  * 审批层级徽章：顾问权限内（绿）/ 需主管审批（橙）/ 需会长审批（红）/ 超出最大权限（灰，
  * 提交按钮禁用），徽章下方显示后端返回的路由说明；低于底价时额外显示告警。
  *
  * 按钮：保存草稿、提交审批（提交前弹窗展示审批链）。
- * 报价单状态为 pending_approval / approved / sent 时页面只读并显示「修订」按钮。
+ * 报价单状态为 pending_approval / approved / sent 时页面只读并显示「改版」按钮。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -25,6 +25,13 @@ import type { ApprovalChainStep, ApprovalTier, PreviewResponse } from '../mocks/
 import type { Lead, PaymentCycle, Quote, QuoteRow, QuoteRowMode, RoomUnit, RoomUnitStatus } from '../mocks/data';
 
 const { Option } = Select;
+
+export const ROOM_UNIT_STATUS_TEXT: Record<RoomUnitStatus, string> = {
+  vacant: '空置',
+  reserved_by_me: '本人预留',
+  occupied: '已入驻',
+  reserved_by_other: '他客预留',
+};
 
 /** 徽章样式映射（纯展示映射；层级判定在后端）。TDesign Tag 的 theme 值域为 default/primary/success/warning/danger。 */
 const TIER_THEME: Record<ApprovalTier, { theme: 'success' | 'warning' | 'danger' | 'default'; color: string }> = {
@@ -256,19 +263,12 @@ export default function QuoteEditPage() {
       .finally(() => setSubmitting(false));
   };
 
-  /* ---- 只读态的「修订」：调 mock 修订接口生成新草稿并跳转 ---- */
+  /* ---- 只读态的「改版」：调 mock 修订接口生成新草稿并跳转 ---- */
   const onRevise = () => {
     setRevising(true);
     apiPost<Record<string, never>, { id: string }>(`/sales/quotes/${encodeURIComponent(id ?? '')}/revise`, {})
       .then((d) => navigate(`/sales/quotes/${encodeURIComponent(d.id)}/edit`))
       .catch(() => setRevising(false));
-  };
-
-  const unitStatusText: Record<RoomUnitStatus, string> = {
-    vacant: '空置',
-    reserved_by_me: '本客户预留',
-    occupied: '已入驻',
-    reserved_by_other: '他客预留',
   };
 
   if (loading) {
@@ -371,11 +371,11 @@ export default function QuoteEditPage() {
                           <Option
                             key={u.id}
                             value={u.id}
-                            label={`${u.name}（${unitStatusText[u.status]} · ¥${formatCents(u.monthly_rent_cents)}/月）`}
+                            label={`${u.name}（${ROOM_UNIT_STATUS_TEXT[u.status]} · ¥${formatCents(u.monthly_rent_cents)}/月）`}
                             disabled={!selectable}
                           >
                             <span>
-                              {u.name}（{unitStatusText[u.status]} · ¥{formatCents(u.monthly_rent_cents)}/月）{!selectable && ' —— 不可选'}
+                              {u.name}（{ROOM_UNIT_STATUS_TEXT[u.status]} · ¥{formatCents(u.monthly_rent_cents)}/月）{!selectable && ' —— 不可选'}
                             </span>
                           </Option>
                         );
@@ -513,7 +513,7 @@ export default function QuoteEditPage() {
           {readOnly && (
             <div style={{ marginTop: 16 }}>
               <Button theme="primary" onClick={onRevise} disabled={revising} data-testid="revise-btn">
-                修订
+                改版
               </Button>
             </div>
           )}
@@ -595,7 +595,7 @@ function RowBlock(props: { index: number; label: string; standard: number; disco
       </tr>
       <ValueRow label="标准月租" testId={`pv-row-${props.index}-standard`} text={`¥${formatCents(props.standard)}`} />
       <ValueRow label="规则折扣" testId={`pv-row-${props.index}-discount`} text={`-¥${formatCents(props.discount)}`} />
-      <ValueRow label="最终月租" testId={`pv-row-${props.index}-final`} text={`¥${formatCents(props.final)}`} />
+      <ValueRow label="成交月租" testId={`pv-row-${props.index}-final`} text={`¥${formatCents(props.final)}`} />
     </>
   );
 }

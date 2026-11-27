@@ -11,9 +11,9 @@
 | # | 验收标准（工单原文，逐字） | 实现 | 测试 | 截图/证据 |
 |---|---|---|---|---|
 | 1 | All values in the results section come from the preview API response; no amount calculation is performed on the frontend (component test asserts that rendered values equal mock response values) | 右侧结果区每个数值都渲染 `preview` 响应字段，页面只调用 `formatCents` 做分→千位分隔货币串的**展示格式化**，无任何求和/折扣/押金计算；行标题也用响应的 `product_label` | `QuoteEditPage.test.tsx`「验收1」2 条用例：逐项断言 `pv-row-0-standard/-discount/-final`、`pv-rent-free/-total/-first-year/-deposit/-concession/-rule-version` 的文本**等于** mock 响应值的格式化结果（如 `1280000` 分 → `¥12,800.00`、`575bp` → `5.75%（575bp）`）；第二条改响应后渲染随之变化 | docs/screenshots/quote-tier-consultant-green.png（0 折扣：标准月租 ¥12,800.00 = 1280000 分）、quote-edit-draft.png（500bp 折扣：规则折扣 -¥640.00 = 64000 分） |
-| 2 | During continuous input, only 1 preview request is sent within the 400ms debounce window (component test) | `QuoteEditPage.tsx` 的 useEffect 里 `setTimeout(firePreview, 400)`，表单每次变更重置计时器；请求序号防竞态 | 「验收2」3 条用例：拦截 preview 计数——初始 1 次；同窗口内连续改 3 次备注只再发 1 次（等待到 2 后再等 300ms 仍为 2）；折扣 `5.25` 进请求体是 `discount_bp: 525`；三位小数 `5.256` 显示校验错误且不发请求 | — |
+| 2 | During continuous input, only 1 preview request is sent within the 400ms debounce window (component test) | `QuoteEditPage.tsx` 的 useEffect 里 `setTimeout(firePreview, 400)`，表单每次变更重置计时器；请求序号防竞态 | 「验收2」4 条用例：拦截 preview 计数——初始 1 次；同窗口内连续改 3 次备注只再发 1 次（等待到 2 后再等 300ms 仍为 2）；折扣 `5.25` 进请求体是 `discount_bp: 525`；三位小数 `5.256` 显示校验错误且不发请求 | — |
 | 3 | The submit button is disabled when the maximum permission is exceeded (screenshot + component test) | `preview` 响应 `approval_tier === 'exceeds_max'` 时提交按钮 `disabled`；徽章灰色 `超出最大权限` + 路由说明 | 「验收3」3 条用例：exceeds_max 时按钮禁用 + 徽章/路由文案；consultant 对照可点；supervisor 徽章文案 | docs/screenshots/quote-tier-exceeds-grey.png（截图前脚本先断言按钮处于禁用态，否则报错退出） |
-| 4 | In read-only mode, all input controls are disabled and a "Revise" button is displayed (screenshot) | 报价单状态 `pending_approval / approved / sent`（`isReadOnlyStatus`）时：橙色横幅「页面只读」、全部输入控件 `disabled`、保存/提交按钮不渲染、显示「修订」按钮（点击调 mock 修订接口生成新草稿并跳转） | 「验收4」2 条用例：q-2002（pending_approval）横幅文案 + 7 个控件逐个断言禁用 + 修订按钮；q-2001（draft）可编辑、折扣回填 `5.00` | docs/screenshots/quote-readonly-pending.png（横幅 + 全灰输入 + 修订按钮） |
+| 4 | In read-only mode, all input controls are disabled and a "Revise" button is displayed (screenshot) | 报价单状态 `pending_approval / approved / sent`（`isReadOnlyStatus`）时：橙色横幅「页面只读」、全部输入控件 `disabled`、保存/提交按钮不渲染、显示「改版」按钮（点击调 mock 改版接口生成新草稿并跳转） | 「验收4」2 条用例：q-2002（pending_approval）横幅文案 + 7 个控件逐个断言禁用 + 改版按钮；q-2001（draft）可编辑、折扣回填 `5.00` | docs/screenshots/quote-readonly-pending.png（横幅 + 全灰输入 + 改版按钮） |
 
 ## 工单「本单范围」逐项对照
 
@@ -27,14 +27,14 @@
 | 附加折扣请求：百分比最多 2 位小数，提交换算 bp | `percentToBp`（src/lib/quote.ts）+ 输入校验（非法显示 `quote-discount-error` 且不发 preview） | 测试：5.25→525bp 进请求体；5.256 拦截；quote.test.ts 6 条 percentToBp 用例 |
 | 附加免租天数 / 备注 | 输入区两个控件 | 截图 quote-edit-draft.png（30 天、备注「首次入驻优惠（虚构备注）」） |
 | 输入变化 400ms 防抖调 `POST /api/sales/quotes/preview` | `QuoteEditPage.tsx` debounce effect | 验收2 测试 |
-| 结果区九项：每行标准月租/规则折扣/最终月租 + 免租天数/合同总额/首年金额/押金/让利率/规则版本号 | 全部渲染 preview 响应字段（`PreviewResponse`） | 验收1 测试逐项断言；截图右侧面板可见全部 9 项 |
+| 结果区九项：每行标准月租/规则折扣/成交月租 + 免租天数/合同总额/首年金额/押金/让利率/规则版本号 | 全部渲染 preview 响应字段（`PreviewResponse`） | 验收1 测试逐项断言；截图右侧面板可见全部 9 项 |
 | 前端不做金额计算，只格式化分值 | 仅用 `formatCents`（千位分隔，不做算术） | quote.test.ts formatCents 5 条用例；验收1 测试 |
 | 四级徽章：consultant 绿 / supervisor 橙 / director 红 / exceeds 灰 + 提交禁用 | `TIER_THEME` 映射（Tag theme success/warning/danger/default），层级判定在后端响应 | 4 张截图 quote-tier-*.png（md5 互不相同）；验收3 测试 |
 | 每个徽章显示路由说明文字 | `routing_description` 字段渲染在徽章下方 | 测试断言文案；4 张截图中均可见 |
 | 低于底价额外 alert | `below_floor_price` 为 true 时渲染红色 Alert（含底价金额） | docs/screenshots/quote-floor-alert.png；测试断言「低于底价」+ `¥10,240.00` |
 | Save Draft 按钮 | `POST /api/sales/quotes/save`，成功显示「草稿已保存」 | docs/screenshots/quote-save-success.png；测试 |
 | Submit for Approval：提交前弹窗显示审批链 | Dialog 展示响应的 `approval_chain`（逐级角色/姓名/动作），确认后调 `POST /api/sales/quotes/:id/submit` | docs/screenshots/quote-approval-chain-modal.png（3 级链：苏珊→何桐→聂川，均虚构）；测试 |
-| pending_approval / approved / sent 只读 + Revise 按钮 | `isReadOnlyStatus` + 横幅 + 全控件禁用 + 修订按钮 | 验收4 测试 + quote-readonly-pending.png |
+| pending_approval / approved / sent 只读 + 改版按钮 | `isReadOnlyStatus` + 横幅 + 全控件禁用 + 改版按钮 | 验收4 测试 + quote-readonly-pending.png |
 | 接口未就绪用 mock | MSW：rooms / preview / quote 详情 / save / submit / revise 共 6 个端点（src/mocks/handlers.ts） | 全部测试经 MSW node 跑通 |
 
 ## 运行与复跑（陌生人照此一条条跑应得到相同结果）
@@ -43,40 +43,30 @@
 
 ```bash
 npm ci --registry=https://registry.npmmirror.com
-npm test          # 10 个文件 71 条用例
+npm test          # 10 个文件 72 条用例
 npm run build     # tsc && vite build
 npm run shots     # 9 张截图到 docs/screenshots/（需先 build）
 ```
 
-### npm test 真实输出（最终代码状态）
+### npm test 本轮实际输出（2026-11-27）
 
 ```
- ✓ src/lib/money.test.ts (3 tests) 4ms
- ✓ src/lib/treeUtils.test.ts (11 tests) 7ms
- ✓ src/mocks/scenario.test.ts (2 tests) 4ms
- ✓ src/lib/quote.test.ts (21 tests) 19ms
- ✓ src/components/PageState.test.tsx (3 tests) 448ms
- ✓ src/pages/MemberFormPage.test.tsx (4 tests) 945ms
- ✓ src/pages/TagTreePage.test.tsx (6 tests) 1252ms
- ✓ src/App.test.tsx (2 tests) 693ms
- ✓ src/pages/MemberListPage.test.tsx (6 tests) 1922ms
- ✓ src/pages/QuoteEditPage.test.tsx (13 tests) 11105ms
-
- Test Files  10 passed (10)
-      Tests  71 passed (71)
-   Start at 04:21:21
-   Duration 44.66s
+✓ src/pages/QuoteEditPage.test.tsx (14 tests)
+Test Files  10 passed (10)
+Tests       72 passed (72)
+Start at    13:43:50
+Duration    39.74s
 ```
 
-每文件用例数：money 3、treeUtils 11、scenario 2、quote 21、PageState 3、MemberForm 4、TagTree 6、App 2、MemberList 6、QuoteEditPage 13，合计 71。其中 QuoteEditPage.test.tsx 的 13 条 = 验收1×2 + 验收2×3 + 验收3×3 + 验收4×2 + 范围项×3。
+每文件用例数合计 72；QuoteEditPage.test.tsx 为 14 条，含验收1×2、验收2×4、验收3×3、验收4×2及其他范围项×3。
 
 ### npm run build 真实输出
 
 ```
 dist/index.html                 0.41 kB │ gzip:   0.36 kB
 dist/assets/index-Bg_GHJk0.css  266.38 kB │ gzip:  28.60 kB
-dist/assets/index-BslvgmN5.js   1,156.74 kB │ gzip: 358.37 kB
-✓ built in 52.71s
+dist/assets/index-qLu7-mfQ.js   1,156.74 kB │ gzip: 358.38 kB
+✓ built in 1m 5s
 ```
 
 （有 chunk > 500kB 警告：TDesign + React 主包未做代码分割，不影响运行；真实接入时可按路由分割。）
@@ -84,15 +74,15 @@ dist/assets/index-BslvgmN5.js   1,156.74 kB │ gzip: 358.37 kB
 ### npm run shots 真实输出（md5 去重断言内置，重复即报错退出）
 
 ```
-[shots] md5 quote-tier-consultant-green.png = c06fac8d58ca2e744825aac428dbe976
-[shots] md5 quote-tier-supervisor-orange.png = 2f36cde3e9ee11afee1e15569fcc00d2
-[shots] md5 quote-tier-director-red.png = d226a018761e950247c2ec2057114874
-[shots] md5 quote-tier-exceeds-grey.png = 0ba556578c61150be5a189b5d4344758
-[shots] md5 quote-floor-alert.png = 21558e0702281e72f96504c6035e7819
-[shots] md5 quote-save-success.png = b08efa4d30547f2c6cd6581b12bcd9d0
-[shots] md5 quote-approval-chain-modal.png = 0feb3d4bcefefc7cecfed2ccede46309
-[shots] md5 quote-readonly-pending.png = cfd0500f6fcf17c4f192afd288822ce6
-[shots] md5 quote-edit-draft.png = 9168ce790f43fd1d7ebe77dddbb54ce7
+[shots] md5 quote-tier-consultant-green.png = 4a94822eef81a11b47d0fb8e41794296
+[shots] md5 quote-tier-supervisor-orange.png = dd7825110020e93d53e18fcd7d39ae2b
+[shots] md5 quote-tier-director-red.png = 548131c9657df7dd2eb448294bc22150
+[shots] md5 quote-tier-exceeds-grey.png = d07aa01cbe15b336a4194a2de45de651
+[shots] md5 quote-floor-alert.png = d88c7a614435117fc429d3f9b2bcd02a
+[shots] md5 quote-save-success.png = e5663a11ab6f712eed23b08a3c48c939
+[shots] md5 quote-approval-chain-modal.png = f169a0a26994aea116f9e18fc5d83ea5
+[shots] md5 quote-readonly-pending.png = 0dd7d945eca6fb2b4f08df54267311bd
+[shots] md5 quote-edit-draft.png = dc9525514a7bf08555776c59097e42b6
 [shots] 完成，共 9 张，输出目录：docs/screenshots
 ```
 
@@ -107,7 +97,7 @@ dist/assets/index-BslvgmN5.js   1,156.74 kB │ gzip: 358.37 kB
 | `/api/sales/quotes/:id` | GET | 报价单详情（编辑态回填） |
 | `/api/sales/quotes/save` | POST | 保存草稿 |
 | `/api/sales/quotes/:id/submit` | POST | 提交审批 |
-| `/api/sales/quotes/:id/revise` | POST | 只读态「修订」生成新草稿 |
+| `/api/sales/quotes/:id/revise` | POST | 只读态「改版」生成新草稿 |
 
 - 替换方式：`src/main.tsx` 的 `enableMocking()` 在真实环境不调用即可（`VITE_API_BASE_URL` 指向后端）。接口信封 `{ code: 0, data }`，非 0 抛错（`src/api/client.ts`）。
 - mock 专用覆盖参数（仅测试/截图用，真实后端不依赖）：页面 URL `?tier=consultant|supervisor|director|exceeds_max` 与 `?floor=1`，由 `handlers.ts` 的 `resolvePreviewOverrides` 读取，用于稳定复现四种徽章与底价告警；层级本身的真实判定在后端（mock 里按让利率 bp 分档 ≤500/≤1500/≤3000/其余）。
@@ -119,7 +109,7 @@ dist/assets/index-BslvgmN5.js   1,156.74 kB │ gzip: 358.37 kB
 
 ## 已知边界与说明
 
-- 只读态（pending_approval/approved/sent）不发起 preview 请求，右侧结果区为空——只读页面不允许重新试算，工单只要求输入禁用 + Revise 按钮（验收4）。
+- 只读态（pending_approval/approved/sent）不发起 preview 请求，右侧结果区为空——只读页面不允许重新试算，工单只要求输入禁用 +「改版」按钮（验收4）。
 - 默认让利率为 0 时结果区显示 0.00%（0bp）、规则折扣 ¥0.00，属 mock 正常返回。
 - TDesign `Select`/`InputNumber`/`DatePicker` 不透传 `data-testid`，页面包了一层带 testid 的容器元素再取内部 input 断言（`QuoteEditPage.test.tsx` 的 expectInputDisabled）。
 - `?tier=` / `?floor=` 是 mock 专用参数；不带参数时层级由 mock 按让利率分档计算（默认 0 折扣 → consultant）。

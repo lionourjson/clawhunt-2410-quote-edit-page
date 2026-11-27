@@ -2,7 +2,7 @@ import { describe, expect, it, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
-import QuoteEditPage from './QuoteEditPage';
+import QuoteEditPage, { ROOM_UNIT_STATUS_TEXT } from './QuoteEditPage';
 import { server } from '../setupTests';
 import { formatCents } from '../lib/quote';
 import type { PreviewResponse } from '../mocks/handlers';
@@ -104,6 +104,7 @@ describe('验收1：结果区所有数值都来自 preview 接口响应，前端
     expect(screen.getByTestId('pv-row-0-standard').textContent).toBe('¥12,800.00');
     expect(screen.getByTestId('pv-row-0-discount').textContent).toBe(`-¥${formatCents(64000)}`);
     expect(screen.getByTestId('pv-row-0-final').textContent).toBe('¥12,160.00');
+    expect(screen.getByText('成交月租')).toBeInTheDocument();
     expect(screen.getByTestId('pv-rent-free').textContent).toBe('30 天');
     expect(screen.getByTestId('pv-total').textContent).toBe('¥145,920.00');
     expect(screen.getByTestId('pv-first-year').textContent).toBe('¥145,920.00');
@@ -158,6 +159,10 @@ describe('验收2：连续输入时 400ms 防抖窗口内只发 1 次 preview �
     expect(calls.bodies[0].rows?.[0]).toMatchObject({ mode: 'unit', unit_id: 'A-101' });
   });
 
+  it('reserved_by_me 的房态选项文案为本人预留', () => {
+    expect(ROOM_UNIT_STATUS_TEXT.reserved_by_me).toBe('本人预留');
+  });
+
   it('折扣三位小数非法时显示校验错误且不发 preview', async () => {
     const calls = interceptPreview();
     renderAt('/sales/quotes/new?lead_id=lead-1001');
@@ -199,8 +204,8 @@ describe('验收3：超过最大权限时提交按钮禁用', () => {
   });
 });
 
-describe('验收4：只读模式所有输入控件禁用并显示「修订」按钮', () => {
-  it('pending_approval 的报价单：横幅 + 全部输入禁用 + 修订按钮', async () => {
+describe('验收4：只读模式所有输入控件禁用并显示「改版」按钮', () => {
+  it('pending_approval 的报价单：横幅 + 全部输入禁用 + 改版按钮', async () => {
     renderAt('/sales/quotes/q-2002/edit');
     await waitFor(() => expect(screen.getByTestId('quote-readonly-banner')).toBeInTheDocument());
     expect(screen.getByTestId('quote-readonly-banner').textContent).toContain('pending_approval');
@@ -214,11 +219,11 @@ describe('验收4：只读模式所有输入控件禁用并显示「修订」按
     expectInputDisabled('row-mode-0');
     expectInputDisabled('row-product-type-0');
     expectInputDisabled('row-quantity-0');
-    // 只读态没有保存/提交按钮，有修订按钮
+    // 只读态没有保存/提交按钮，有改版按钮
     expect(screen.queryByTestId('save-draft-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('submit-approval-btn')).not.toBeInTheDocument();
     expect(screen.getByTestId('revise-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('revise-btn').textContent).toBe('修订');
+    expect(screen.getByTestId('revise-btn').textContent).toBe('改版');
   });
 
   it('草稿状态（q-2001）可编辑：加载已有折扣 5.00% 且无只读横幅', async () => {

@@ -148,11 +148,11 @@ async function main() {
     // 验收4：只读状态（q-2002 为 pending_approval）
     await page.goto(`${BASE}/sales/quotes/q-2002/edit`, { waitUntil: 'domcontentloaded' });
     await waitForText(page, '页面只读');
-    await waitForText(page, '修订');
+    await waitForText(page, '改版');
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT, 'quote-readonly-pending.png') });
     assertUnique(path.join(OUT, 'quote-readonly-pending.png'));
-    console.log('[shots] quote-readonly-pending.png  <-  验收4：pending_approval 只读 + 修订按钮');
+    console.log('[shots] quote-readonly-pending.png  <-  验收4：pending_approval 只读 + 改版按钮');
 
     // 对照：草稿状态可编辑（q-2001）
     await shot('quote-edit-draft.png', `${BASE}/sales/quotes/q-2001/edit`, '保存草稿');
